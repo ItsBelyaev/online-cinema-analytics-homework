@@ -19,12 +19,16 @@ scheduler = BackgroundScheduler(timezone="UTC")
 
 
 def scheduled_cycle() -> None:
-    metric_date = datetime.now(timezone.utc).date() - timedelta(days=1)
+    today = datetime.now(timezone.utc).date()
+    yesterday = today - timedelta(days=1)
     try:
-        calculate_metrics(metric_date)
-        export_metrics(metric_date)
+        # Retention of an old cohort changes when users return on Day 1..7,
+        # therefore the recent cohorts must be recalculated, not only yesterday.
+        for days_ago in range(8, 0, -1):
+            calculate_metrics(today - timedelta(days=days_ago))
+        export_metrics(yesterday)
     except Exception:
-        log.exception("scheduled cycle failed date=%s; it will retry on the next run", metric_date)
+        log.exception("scheduled cycle failed; it will retry on the next run")
 
 
 @asynccontextmanager
