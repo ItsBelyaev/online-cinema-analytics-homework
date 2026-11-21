@@ -1,7 +1,7 @@
 name: online-cinema-analytics
 
 x-kafka-common: &kafka-common
-  image: confluentinc/cp-kafka:7.7.1
+  image: apache/kafka:3.8.0
   restart: unless-stopped
   environment: &kafka-environment
     CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
@@ -19,7 +19,7 @@ x-kafka-common: &kafka-common
     KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
   healthcheck:
-    test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+    test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
     interval: 5s
     timeout: 5s
     retries: 30
@@ -51,7 +51,7 @@ services:
       - kafka-2-data:/var/lib/kafka/data
 
   kafka-init:
-    image: confluentinc/cp-kafka:7.7.1
+    image: apache/kafka:3.8.0
     depends_on:
       kafka-1:
         condition: service_healthy
@@ -61,29 +61,38 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        kafka-topics --bootstrap-server kafka-1:9092,kafka-2:9092 \
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092,kafka-2:9092 \
           --create --if-not-exists \
           --topic movie-events \
           --partitions 3 \
           --replication-factor 2 \
           --config min.insync.replicas=1
-        kafka-topics --bootstrap-server kafka-1:9092,kafka-2:9092 \
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092,kafka-2:9092 \
           --describe --topic movie-events
 
   schema-registry:
-    image: confluentinc/cp-schema-registry:7.7.1
+    image: ghcr.io/aiven-open/karapace:6.2.4
     restart: unless-stopped
+    entrypoint: ["python3", "-m", "karapace"]
     depends_on:
       kafka-1:
         condition: service_healthy
       kafka-2:
         condition: service_healthy
     environment:
-      SCHEMA_REGISTRY_HOST_NAME: schema-registry
-      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
-      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://kafka-1:9092,PLAINTEXT://kafka-2:9092
-      SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 2
-      SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL: BACKWARD
+      KARAPACE_KARAPACE_REGISTRY: "true"
+      KARAPACE_KARAPACE_REST: "false"
+      KARAPACE_ADVERTISED_HOSTNAME: schema-registry
+      KARAPACE_BOOTSTRAP_URI: kafka-1:9092,kafka-2:9092
+      KARAPACE_PORT: 8081
+      KARAPACE_HOST: 0.0.0.0
+      KARAPACE_CLIENT_ID: cinema-schema-registry
+      KARAPACE_GROUP_ID: cinema-schema-registry
+      KARAPACE_MASTER_ELIGIBILITY: "true"
+      KARAPACE_TOPIC_NAME: _schemas
+      KARAPACE_REPLICATION_FACTOR: 2
+      KARAPACE_COMPATIBILITY: BACKWARD
+      KARAPACE_LOG_LEVEL: INFO
     ports:
       - "8085:8081"
     healthcheck:
@@ -141,14 +150,13 @@ services:
       retries: 30
 
   minio:
-    image: minio/minio:latest
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r3
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio123}
     volumes:
-      - minio-data:/data
+      - minio-data:/bitnami/minio/data
     ports:
       - "9002:9000"
       - "9003:9001"
@@ -262,7 +270,7 @@ services:
       SCHEMA_REGISTRY_URL: http://schema-registry:8081
 
   minio-client:
-    image: minio/mc:latest
+    image: bitnamilegacy/minio-client:2025.7.21-debian-12-r1
     profiles: ["tools"]
     depends_on:
       minio:

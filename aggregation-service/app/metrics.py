@@ -57,7 +57,7 @@ def calculate_metrics(metric_date: date) -> dict:
         )
         WHERE cohort_date = toDate('{date_text}')
         """
-    ).first_item
+    ).first_row[0]
 
     retention_rows = client.query(
         f"""
@@ -156,7 +156,7 @@ def calculate_metrics(metric_date: date) -> dict:
 
     processed = client.query(
         f"SELECT count() FROM movie_events WHERE toDate(event_time) = toDate('{date_text}')"
-    ).first_item
+    ).first_row[0]
     duration = time.monotonic() - started
     log.info(
         "aggregation completed date=%s processed=%s metrics=%s duration_seconds=%.3f",

@@ -20,12 +20,14 @@ flowchart LR
 
 - Python 3.12, FastAPI;
 - Kafka KRaft: 2 брокера;
-- Confluent Schema Registry и Avro;
+- Confluent-compatible Schema Registry (Karapace) и Avro;
 - ClickHouse: Kafka Engine, Materialized View, MergeTree;
 - PostgreSQL;
 - Grafana с ClickHouse datasource;
 - MinIO как S3-совместимое хранилище;
 - Docker Compose.
+
+Используются зафиксированные MinIO-образы из официального legacy namespace Bitnami, потому что исходные публичные образы MinIO были удалены из Docker Hub.
 
 ## Запуск
 
@@ -126,7 +128,7 @@ Topic создаётся автоматически:
 Проверка:
 
 ```bash
-docker compose exec kafka-1 kafka-topics \
+docker compose exec kafka-1 /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server kafka-1:9092,kafka-2:9092 \
   --describe --topic movie-events
 
@@ -167,7 +169,7 @@ Kafka-настройки Producer:
 curl -X POST 'http://localhost:8100/generate?users=24&days=8'
 ```
 
-Для каждой сессии сначала создаётся `VIEW_STARTED`, затем pause/resume и только потом `VIEW_FINISHED`. `progress_seconds` не уменьшается. Часть пользователей возвращается в D1 и D7, поэтому retention можно увидеть в Grafana.
+Для каждой сессии сначала создаётся `VIEW_STARTED`, затем pause/resume; часть просмотров завершается, часть пользователь бросает. `progress_seconds` не уменьшается. Часть пользователей возвращается в D1 и D7, поэтому retention можно увидеть в Grafana.
 
 Фоновый режим включается переменной:
 
@@ -217,7 +219,9 @@ curl -X POST http://localhost:8101/cycle/2026-11-21
 AGGREGATION_INTERVAL_SECONDS=300
 ```
 
-Каждый цикл пишет в лог дату, количество обработанных событий, число метрик и длительность.
+Каждый цикл пересчитывает последние 8 когорт, чтобы обновлялись D1/D7 и Day 0–7,
+после чего экспортирует метрики за вчера. В лог пишутся дата, количество
+обработанных событий, число метрик и длительность.
 
 ### Метрики
 

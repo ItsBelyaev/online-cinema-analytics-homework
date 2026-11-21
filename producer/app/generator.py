@@ -51,6 +51,8 @@ def generate_events(producer: MovieEventProducer, users: int, days: int) -> int:
                 (EventType.VIEW_RESUMED, duration // 2, 7),
                 (EventType.VIEW_FINISHED, duration, 20),
             ]
+            if user_number % 5 == 0:
+                sequence = sequence[:-1]
             for event_type, progress, minute_offset in sequence:
                 producer.publish(
                     MovieEvent(
@@ -65,7 +67,7 @@ def generate_events(producer: MovieEventProducer, users: int, days: int) -> int:
                 )
                 published += 1
 
-            if user_number % 3 == 0:
+            if user_number % 3 == 0 and user_number % 5 != 0:
                 producer.publish(
                     MovieEvent(
                         user_id=user_id,

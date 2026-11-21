@@ -19,12 +19,18 @@ section "2. Schema Registry: зарегистрированная Avro-схем�
 curl -fsS http://localhost:8085/subjects/movie-events-value/versions | pretty
 
 section "3. Kafka topic: 3 партиции, replication factor 2"
-docker compose exec -T kafka-1 kafka-topics \
+docker compose exec -T kafka-1 /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server kafka-1:9092,kafka-2:9092 \
   --describe --topic movie-events
 
 section "4. Генерация реалистичных событий за 8 дней"
-curl -fsS -X POST 'http://localhost:8100/generate?users=24&days=8' | pretty
+BEFORE_COUNT="$(docker compose exec -T clickhouse clickhouse-client \
+  --user cinema --password cinema --database cinema \
+  --query 'SELECT count() FROM movie_events')"
+GENERATION_JSON="$(curl -fsS -X POST 'http://localhost:8100/generate?users=24&days=8')"
+printf '%s\n' "$GENERATION_JSON" | pretty
+PUBLISHED="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["published_events"])' <<<"$GENERATION_JSON")"
+TARGET_COUNT=$((BEFORE_COUNT + PUBLISHED))
 
 section "5. Ожидание ingestion Kafka -> ClickHouse"
 COUNT=0
@@ -32,14 +38,14 @@ for _ in {1..30}; do
   COUNT="$(docker compose exec -T clickhouse clickhouse-client \
     --user cinema --password cinema --database cinema \
     --query 'SELECT count() FROM movie_events')"
-  if [ "$COUNT" -gt 0 ]; then
+  if [ "$COUNT" -ge "$TARGET_COUNT" ]; then
     echo "raw events: $COUNT"
     break
   fi
   sleep 1
 done
-if [ "$COUNT" -eq 0 ]; then
-  echo "События не появились в ClickHouse за 30 секунд" >&2
+if [ "$COUNT" -lt "$TARGET_COUNT" ]; then
+  echo "В ClickHouse появилось $COUNT событий, ожидалось не меньше $TARGET_COUNT" >&2
   exit 1
 fi
 
