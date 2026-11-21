@@ -1,0 +1,107 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {"align": "auto", "cellOptions": {"type": "color-background"}},
+          "decimals": 1,
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Cohort"},
+            "properties": [{"id": "unit", "value": "dateTimeAsIso"}]
+          }
+        ]
+      },
+      "gridPos": {"h": 9, "w": 24, "x": 0, "y": 0},
+      "id": 1,
+      "options": {"cellHeight": "sm", "showHeader": true},
+      "pluginVersion": "11.3.0",
+      "targets": [
+        {
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "format": 1,
+          "queryType": "sql",
+          "rawSql": "SELECT cohort_date AS Cohort, round(argMaxIf(retention_rate, computed_at, day_number = 0) * 100, 1) AS \"Day 0\", round(argMaxIf(retention_rate, computed_at, day_number = 1) * 100, 1) AS \"Day 1\", round(argMaxIf(retention_rate, computed_at, day_number = 2) * 100, 1) AS \"Day 2\", round(argMaxIf(retention_rate, computed_at, day_number = 3) * 100, 1) AS \"Day 3\", round(argMaxIf(retention_rate, computed_at, day_number = 4) * 100, 1) AS \"Day 4\", round(argMaxIf(retention_rate, computed_at, day_number = 5) * 100, 1) AS \"Day 5\", round(argMaxIf(retention_rate, computed_at, day_number = 6) * 100, 1) AS \"Day 6\", round(argMaxIf(retention_rate, computed_at, day_number = 7) * 100, 1) AS \"Day 7\" FROM cinema.retention_cohorts GROUP BY cohort_date ORDER BY cohort_date",
+          "refId": "A"
+        }
+      ],
+      "title": "Retention Cohort Heatmap (Day 0–7)",
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 9},
+      "id": 2,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "format": 0,
+          "queryType": "sql",
+          "rawSql": "SELECT toDateTime(metric_date) AS time, argMax(metric_value, computed_at) AS DAU FROM cinema.daily_metrics WHERE metric_name = 'dau' GROUP BY metric_date ORDER BY metric_date",
+          "refId": "A"
+        }
+      ],
+      "title": "Daily Active Users",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "fieldConfig": {"defaults": {"decimals": 1, "unit": "percentunit"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 9},
+      "id": 3,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "format": 0,
+          "queryType": "sql",
+          "rawSql": "SELECT toDateTime(metric_date) AS time, argMax(metric_value, computed_at) AS Conversion FROM cinema.daily_metrics WHERE metric_name = 'view_conversion' GROUP BY metric_date ORDER BY metric_date",
+          "refId": "A"
+        }
+      ],
+      "title": "View Completion Conversion",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 9},
+      "id": 4,
+      "options": {"cellHeight": "sm", "showHeader": true},
+      "targets": [
+        {
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "format": 1,
+          "queryType": "sql",
+          "rawSql": "SELECT movie_id AS Movie, views AS Views, rank AS Rank FROM cinema.daily_top_movies WHERE metric_date = (SELECT max(metric_date) FROM cinema.daily_top_movies) AND computed_at = (SELECT max(computed_at) FROM cinema.daily_top_movies WHERE metric_date = (SELECT max(metric_date) FROM cinema.daily_top_movies)) ORDER BY Rank",
+          "refId": "A"
+        }
+      ],
+      "title": "Top Movies (latest day)",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["clickhouse", "kafka", "cinema"],
+  "templating": {"list": []},
+  "time": {"from": "now-14d", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Online Cinema Analytics",
+  "uid": "cinema-analytics",
+  "version": 1,
+  "weekStart": ""
+}
